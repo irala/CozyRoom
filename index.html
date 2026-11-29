@@ -17,6 +17,7 @@
   <script src="https://unpkg.com/@phosphor-icons/web"></script>
   <!-- Firebase SDK v10 Compat (CDN sin necesidad de compilador) -->
   <script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-app-compat.js"></script>
+  <script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-auth-compat.js"></script>
   <script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-database-compat.js"></script>
 
   <style>
@@ -1109,7 +1110,7 @@
     }
 
     let currentRoomId = getInitialRoomId();
-    const myUserId = getOrCreateUserId();
+    let myUserId = getOrCreateUserId();
     let myNickname = getStoredNickname();
     let activeAvatarId = myUserId;
 
@@ -1173,6 +1174,14 @@
       } catch (err) {
         console.error(err);
       }
+    }
+
+    let lastSaveErrorAt = 0;
+    function showSaveError(item) {
+      const now = Date.now();
+      if (now - lastSaveErrorAt < 3000) return;
+      lastSaveErrorAt = now;
+      setTimeout(() => showToast(`No se pudo guardar ${item}. Comprueba la conexión y vuelve a intentarlo.`), 0);
     }
 
     function bringToFront(el) {
@@ -1438,11 +1447,15 @@
     let draggingAvatarId = null;
 
     function getActiveAvatar() {
-      return participants.find((p) => p.id === activeAvatarId) || participants[0];
+      return participants.find((p) => p.id === myUserId);
     }
 
     function syncAvatarToFirebase(avatarObj) {
-      if (!db || !avatarObj) return;
+      if (!avatarObj || avatarObj.id !== myUserId) return;
+      if (!db || !firebaseConnected) {
+        showSaveError('el muñeco');
+        return;
+      }
       const ref = roomRef(`avatars/${avatarObj.id}`);
       if (!ref) return;
       ref.set({
@@ -1458,7 +1471,7 @@
         mood: avatarObj.mood || 'Leyendo',
         moodEmoji: avatarObj.moodEmoji || '📖',
         updatedAt: Date.now()
-      }).catch(() => {});
+      }).catch(() => showSaveError('el muñeco'));
     }
 
     function buildAvatarSVG(p) {
@@ -1658,11 +1671,16 @@
             ? 'bg-amber-300 text-stone-900 border-white'
             : 'bg-stone-900/85 hover:bg-stone-800 text-amber-50 border-amber-200/25'
         }`;
-        tagBtn.innerHTML = `<span>${escapeHtml(p.name)}</span><i class="ph-fill ph-coat-hanger text-xs"></i>`;
-        tagBtn.addEventListener('click', (e) => {
-          e.stopPropagation();
-          openWardrobeFor(p.id);
-        });
+        tagBtn.innerHTML = `<span>${escapeHtml(p.name)}</span>${isLocalAvatar ? '<i class="ph-fill ph-coat-hanger text-xs"></i>' : ''}`;
+        if (isLocalAvatar) {
+          tagBtn.addEventListener('click', (e) => {
+            e.stopPropagation();
+            openWardrobeFor(p.id);
+          });
+        } else {
+          tagBtn.disabled = true;
+          tagBtn.classList.remove('cursor-pointer');
+        }
 
         wrapper.appendChild(bubble);
         wrapper.appendChild(svgWrap);
@@ -1697,7 +1715,8 @@
     }
 
     function openWardrobeFor(avatarId) {
-      activeAvatarId = avatarId;
+      if (avatarId !== myUserId) return;
+      activeAvatarId = myUserId;
       renderWardrobeUI();
       renderAllRoomAvatars();
       const panel = document.getElementById('panel-character');
@@ -1714,7 +1733,7 @@
       const tabsEl = document.getElementById('wardrobe-avatar-tabs');
       if (tabsEl) {
         tabsEl.innerHTML = '';
-        participants.forEach((p) => {
+        participants.filter((p) => p.id === myUserId).forEach((p) => {
           const btn = document.createElement('button');
           btn.type = 'button';
           const isSelected = p.id === current.id;
@@ -2123,15 +2142,17 @@
     let draggingDecorId = null;
 
     function syncDecorToFirebase(decorData) {
-      if (!db || !decorData || !decorData.id) return;
+      if (!decorData || !decorData.id) return;
+      if (!db || !firebaseConnected) { showSaveError(decorData.type === 'photo' ? 'la foto' : 'el objeto'); return; }
       const ref = roomRef(`decor/${decorData.id}`);
-      if (ref) ref.set(decorData).catch(() => {});
+      if (ref) ref.set(decorData).catch(() => showSaveError(decorData.type === 'photo' ? 'la foto' : 'el objeto'));
     }
 
     function removeDecorFromFirebase(decorId) {
-      if (!db || !decorId) return;
+      if (!decorId) return;
+      if (!db || !firebaseConnected) { showSaveError('la eliminación del objeto'); return; }
       const ref = roomRef(`decor/${decorId}`);
-      if (ref) ref.remove().catch(() => {});
+      if (ref) ref.remove().catch(() => showSaveError('la eliminación del objeto'));
     }
 
     function renderOrUpdateDecorElement(decorData) {
@@ -2263,9 +2284,10 @@
     function selectYoutubeTrack(videoId, title, broadcast = false) {
       const payload = { videoId, searchQuery: '', title, updatedAt: Date.now() };
       applyYoutubeState(payload);
-      if (broadcast && db) {
-        const ref = roomRef('video');
-        if (ref) ref.set(payload).catch(() => {});
+      if (broadcast) {
+        const ref = firebaseConnected && roomRef('video');
+        if (ref) ref.set(payload).catch(() => showSaveError('el vídeo'));
+        else showSaveError('el vídeo');
       }
       showToast(`🎶 ${title}`);
     }
@@ -2312,10 +2334,9 @@
         updatedAt: Date.now()
       };
       applyYoutubeState(payload);
-      if (db) {
-        const ref = roomRef('video');
-        if (ref) ref.set(payload).catch(() => {});
-      }
+      const ref = firebaseConnected && roomRef('video');
+      if (ref) ref.set(payload).catch(() => showSaveError('el vídeo'));
+      else showSaveError('el vídeo');
       showToast(`🔍 Buscando "${query}" en YouTube`);
     }
 
@@ -2400,23 +2421,16 @@
         timestamp: Date.now()
       };
 
-      if (db && firebaseConnected) {
-        const ref = roomRef('chat');
-        if (ref) ref.push(msgObj).catch(() => {});
-      } else {
-        const row = document.createElement('div');
-        row.className = 'flex flex-col gap-0.5 items-end';
-        row.innerHTML = `
-          <span class="text-[11px] font-bold mr-1" style="color: ${msgObj.color};">${escapeHtml(msgObj.sender)} ✨</span>
-          <div class="px-3 py-2 rounded-2xl rounded-tr-sm bg-gradient-to-r from-amber-300 to-orange-300 text-stone-900 font-semibold max-w-[85%] leading-relaxed break-words">
-            ${escapeHtml(msgObj.text)}
-          </div>
-        `;
-        box.appendChild(row);
-        box.scrollTop = box.scrollHeight;
+      const ref = firebaseConnected && roomRef('chat');
+      if (!ref) {
+        showSaveError('el mensaje');
+        return;
       }
-
       input.value = '';
+      ref.push(msgObj).catch(() => {
+        input.value = input.value ? `${text}\n${input.value}` : text;
+        showSaveError('el mensaje');
+      });
     }
 
     // ---------------------------------------------------------
@@ -2857,9 +2871,10 @@
       }
       syncThemeAppearance(themeKey === 'white' || themeKey === 'notebook');
 
-      if (broadcast && db) {
-        const ref = roomRef('theme');
-        if (ref) ref.set({ preset: themeKey, updatedAt: Date.now() }).catch(() => {});
+      if (broadcast) {
+        const ref = firebaseConnected && roomRef('theme');
+        if (ref) ref.set({ preset: themeKey, updatedAt: Date.now() }).catch(() => showSaveError('el fondo'));
+        else showSaveError('el fondo');
       }
     }
 
@@ -3097,7 +3112,6 @@
         participants = [myAvatar];
       }
       myAvatar.name = myNickname || myAvatar.name || 'Amiga';
-      syncAvatarToFirebase(myAvatar);
 
       // 1. Registrar presencia real y escuchar solo usuarios conectados
       const myPresenceRef = roomRef(`presence/${myUserId}`);
@@ -3122,6 +3136,9 @@
         const connected = snapshot.val() === true;
         updateConnectionBadge(connected);
         if (!connected) return;
+
+        const localAvatar = participants.find((p) => p.id === myUserId);
+        if (localAvatar) syncAvatarToFirebase(localAvatar);
 
         myPresenceRef.onDisconnect().remove()
           .then(() => myPresenceRef.set({
@@ -3219,7 +3236,7 @@
     // ---------------------------------------------------------
     // INICIALIZACIÓN
     // ---------------------------------------------------------
-    window.addEventListener('DOMContentLoaded', () => {
+    window.addEventListener('DOMContentLoaded', async () => {
       try {
         requestNickname();
         const localAvatar = participants.find((p) => p.id === myUserId);
@@ -3240,10 +3257,34 @@
         initAmbientCanvas();
 
         // Inicializar Firebase
-        if (window.firebase && typeof firebase.initializeApp === 'function') {
-          if (!firebase.apps.length) {
-            firebase.initializeApp(firebaseConfig);
+        if (window.firebase && typeof firebase.initializeApp === 'function' && typeof firebase.auth === 'function') {
+          const emulatorMode = new URLSearchParams(location.search).get('emuladores');
+          const useEmulators = emulatorMode === '1' || emulatorMode === 'pruebas';
+          const databasePort = emulatorMode === 'pruebas' ? 19000 : 9000;
+          const authPort = emulatorMode === 'pruebas' ? 19099 : 9099;
+          if (useEmulators && !['localhost', '127.0.0.1'].includes(location.hostname)) {
+            throw new Error('Los emuladores solo se pueden usar desde localhost');
           }
+          if (!firebase.apps.length) {
+            firebase.initializeApp(useEmulators ? {
+              apiKey: 'demo-key',
+              authDomain: 'demo-cozyroom.firebaseapp.com',
+              databaseURL: `http://127.0.0.1:${databasePort}?ns=demo-cozyroom-default-rtdb`,
+              projectId: 'demo-cozyroom'
+            } : firebaseConfig);
+          }
+          const auth = firebase.auth();
+          if (useEmulators) {
+            auth.useEmulator(`http://127.0.0.1:${authPort}`, { disableWarnings: true });
+            firebase.database().useEmulator('127.0.0.1', databasePort);
+          }
+          const credential = await auth.signInAnonymously();
+          const localAvatar = participants.find((p) => p.id === myUserId);
+          myUserId = credential.user.uid;
+          activeAvatarId = myUserId;
+          if (localAvatar) localAvatar.id = myUserId;
+          renderAllRoomAvatars();
+          renderWardrobeUI();
           db = firebase.database();
 
           connectToRoom(currentRoomId);
@@ -3259,6 +3300,7 @@
       } catch (err) {
         console.error('Error al iniciar Mi Rincón Cozy:', err);
         updateConnectionBadge(false);
+        showToast('No se pudo conectar a la sala. Comprueba la conexión o la configuración de Firebase.');
       }
     });
   </script>

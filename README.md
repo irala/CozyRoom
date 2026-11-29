@@ -28,20 +28,21 @@ El proyecto es una página estática. Descarga o clona el repositorio y abre `in
 
 La conexión en tiempo real depende de Firebase; YouTube, Jitsi, las fuentes y otros recursos se cargan desde servicios externos y necesitan conexión a internet. El navegador puede solicitar permisos para cámara y micrófono o bloquear la reproducción automática.
 
+Para ejecutar las pruebas automáticas con los emuladores, instala las dependencias con `npm.cmd install` y ejecuta `npm.cmd test`. Consulta la [documentación del proyecto](./DOCUMENTACION.md) y la [guía de Firebase](./FIREBASE.md) para requisitos, cobertura y configuración local.
+
 ## Datos y privacidad
 
-El chat, los avatares y los objetos compartidos, incluidas las fotos subidas, se envían a Firebase. El nickname y un identificador de usuario se guardan en el almacenamiento local del navegador.
+El chat, los avatares y los objetos compartidos, incluidas las fotos subidas, se envían a Firebase. El nickname se guarda en el navegador y la versión local preparada usa una identidad anónima de Firebase.
 
 Las salas no deben considerarse privadas solo por tener un código: es necesario revisar las reglas de Firebase y configurar los controles de acceso adecuados. Comparte únicamente contenido que las personas de la sala estén de acuerdo en compartir.
 
 ## Estado y mejoras pendientes
 
-La versión publicada puede ir por detrás de los cambios locales: las correcciones de movimiento del muñeco y de miniaturas, la limpieza del nombre de prueba `Tester` y los sonidos de olas y bosque están pendientes de publicarse.
+La versión publicada puede ir por detrás de los cambios locales. El vestidor permite editar únicamente el muñeco propio desde la interfaz y se muestran avisos si fallan escrituras compartidas. Estas restricciones de interfaz no sustituyen los permisos de Firebase.
 
 Entre las mejoras identificadas están:
 
-- Restringir la edición del vestidor al muñeco propio y revisar los permisos de Firebase.
+- Probar y aplicar la autenticación y las reglas preparadas en [FIREBASE.md](./FIREBASE.md). Hasta aplicarlas, el control del vestidor en la interfaz no protege frente a escrituras directas.
 - Mejorar la presencia cuando una persona abre varias pestañas y la estabilidad del arrastre.
-- Mostrar avisos cuando un mensaje, una foto o un cambio no se pueda guardar.
 - Probar y pulir la experiencia táctil y la accesibilidad en móviles reales.
 - Mejorar los controles de audio y definir límites y limpieza para fotos y mensajes.

@@ -1,0 +1,40 @@
+{
+  "rules": {
+    ".read": false,
+    ".write": false,
+    "rooms": {
+      "$room": {
+        ".read": "auth != null",
+        "avatars": {
+          "$uid": {
+            ".write": "auth != null && auth.uid === $uid",
+            ".validate": "newData.hasChild('id') && newData.child('id').val() === $uid"
+          }
+        },
+        "presence": {
+          "$uid": {
+            ".write": "auth != null && auth.uid === $uid",
+            ".validate": "newData.hasChild('id') && newData.child('id').val() === $uid"
+          }
+        },
+        "chat": {
+          "$message": {
+            ".write": "auth != null && !data.exists() && newData.exists() && newData.child('senderId').val() === auth.uid",
+            ".validate": "newData.hasChildren(['senderId', 'sender', 'text', 'timestamp']) && newData.child('text').isString() && newData.child('text').val().length <= 2000"
+          }
+        },
+        "decor": {
+          "$item": {
+            ".write": "auth != null"
+          }
+        },
+        "video": {
+          ".write": "auth != null"
+        },
+        "theme": {
+          ".write": "auth != null"
+        }
+      }
+    }
+  }
+}
