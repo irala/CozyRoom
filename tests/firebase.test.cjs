@@ -36,11 +36,15 @@ async function request(method, path, user, value) {
 const allowed = (result) => assert.equal(result.status, 200, JSON.stringify(result.body));
 const denied = (result) => assert.ok([401, 403].includes(result.status), `Se esperaba rechazo y se recibió ${result.status}`);
 
-before(async () => { [ana, luis] = await Promise.all([createUser(), createUser()]); });
+before(async () => { [ana, luis] = await Promise.all([createUser(), createUser()]); allowed(await request('PUT', '', ana, { owner: ana.localId, name: 'Sala de prueba', members: { [ana.localId]: true } })); });
 
 test('La lectura de la sala exige autenticación', async () => {
   denied(await request('GET', '', null));
   allowed(await request('GET', '', ana));
+  denied(await request('GET', '', luis));
+  denied(await request('PUT', `/members/${luis.localId}`, luis, true));
+  allowed(await request('PUT', `/members/${luis.localId}`, ana, true));
+  allowed(await request('GET', '', luis));
 });
 
 test('Cada identidad solo puede escribir y borrar su propio muñeco', async () => {
@@ -67,7 +71,9 @@ test('El chat admite mensajes propios válidos y protege los existentes', async 
   const message = { senderId: ana.localId, sender: 'Ana', text: 'Hola', timestamp: 1 };
   allowed(await request('PUT', '/chat/uno', ana, message));
   denied(await request('PUT', '/chat/uno', luis, { ...message, senderId: luis.localId }));
+  allowed(await request('PUT', `/presence/${ana.localId}`, ana, { id: ana.localId }));
   denied(await request('DELETE', '/chat/uno', ana));
+  allowed(await request('DELETE', `/presence/${ana.localId}`, ana));
   denied(await request('PUT', '/chat/falso', luis, message));
   denied(await request('PUT', '/chat/largo', ana, { ...message, text: 'a'.repeat(2001) }));
   denied(await request('PUT', '/chat/incompleto', ana, { senderId: ana.localId, text: 'Hola' }));
@@ -95,4 +101,23 @@ test('Se deniegan rutas y escrituras al nivel de sala no previstas', async () =>
   denied(await request('PUT', '/desconocido', ana, { value: true }));
   denied(await request('PUT', '', ana, { theme: { preset: 'forest' } }));
   denied(await request('PUT', `/avatars/${ana.localId}`, null, { id: ana.localId }));
+});
+
+test('El chat solo se limpia cuando la sala esta vacia', async () => {
+  const message = { senderId: ana.localId, sender: 'Ana', text: 'Conversacion anterior', timestamp: 2 };
+  allowed(await request('PUT', '/chat/anterior', ana, message));
+  allowed(await request('PUT', `/presence/${ana.localId}`, ana, { id: ana.localId }));
+  denied(await request('DELETE', '/chat', luis));
+  assert.equal((await request('GET', '/chat/anterior', ana)).body.text, message.text);
+  allowed(await request('DELETE', `/presence/${ana.localId}`, ana));
+  denied(await request('DELETE', '/chat', null));
+  allowed(await request('DELETE', '/chat', luis));
+  assert.equal((await request('GET', '/chat', ana)).body, null);
+});
+
+test('Retirar una invitación impide leer y escribir', async () => {
+  allowed(await request('DELETE', `/members/${luis.localId}`, ana));
+  denied(await request('GET', '', luis));
+  denied(await request('PUT', '/theme', luis, { preset: 'forest' }));
+  denied(await request('PUT', `/members/${luis.localId}`, luis, true));
 });

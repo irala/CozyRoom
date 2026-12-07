@@ -233,24 +233,12 @@
       </div>
       <div class="flex items-center gap-1.5 min-w-0">
         <span class="text-xs font-semibold opacity-65 hidden sm:inline shrink-0">Sala:</span>
-        <input
-          id="room-name-input"
-          type="text"
-          value="sala-principal"
-          maxlength="32"
-          aria-label="Código de la sala"
-          placeholder="codigo-de-sala"
-          onkeydown="if(event.key==='Enter'){ switchRoomByInput(); }"
-          class="font-cozy-title bg-transparent border-b border-dashed border-current/30 focus:border-amber-300 focus:outline-none text-xs sm:text-sm font-semibold px-1 py-0.5 w-28 sm:w-40 truncate transition-colors"
-        />
-        <button
-          type="button"
-          onclick="switchRoomByInput()"
-          class="px-2 py-1 rounded-xl text-[11px] font-bold bg-white/10 hover:bg-white/20 border border-current/15 transition-colors cursor-pointer shrink-0"
-          title="Entrar o crear esta sala"
-        >
-          Ir
-        </button>
+        <select id="room-name-input" aria-label="Mis salas" onchange="switchRoomByInput()" class="font-cozy-title bg-stone-800 text-white rounded-xl text-xs px-2 py-1 max-w-40">
+          <option value="">Elige una sala</option>
+        </select>
+        <button type="button" onclick="createRoom()" class="px-2 py-1 rounded-xl text-xs bg-white/10">Crear sala</button>
+        <button type="button" onclick="manageRoom()" class="px-2 py-1 rounded-xl text-xs bg-white/10">Gestionar</button>
+        <button type="button" onclick="copyMyId()" class="px-2 py-1 rounded-xl text-xs bg-white/10">Mi ID</button>
       </div>
     </div>
 
@@ -1056,11 +1044,11 @@
       try {
         const params = new URLSearchParams(window.location.search);
         const fromQuery = params.get('sala');
-        if (fromQuery) return sanitizeRoomSlug(fromQuery);
+        if (fromQuery && /^[A-Za-z0-9_-]{1,128}$/.test(fromQuery)) return fromQuery;
       } catch (e) {
         // Ignorar si la URL no permite leer searchParams
       }
-      return 'sala-principal';
+      return '';
     }
 
     function getOrCreateUserId() {
@@ -1129,30 +1117,107 @@
 
     function roomRef(subpath) {
       if (!db) return null;
+      if (!currentRoomId) return null;
       return subpath ? db.ref(`rooms/${currentRoomId}/${subpath}`) : db.ref(`rooms/${currentRoomId}`);
     }
 
-    function switchRoomByInput() {
-      const input = document.getElementById('room-name-input');
-      const nextRoom = sanitizeRoomSlug(input ? input.value : 'sala-principal');
-      if (input) input.value = nextRoom;
-      if (nextRoom === currentRoomId) {
-        showToast(`Ya estás en la sala "${nextRoom}"`);
-        return;
-      }
-      currentRoomId = nextRoom;
+    let roomList = {};
+    let roomAccessRef = null;
+    let roomOwner = null;
+
+    async function switchRoomByInput() {
+      const nextRoom = document.getElementById('room-name-input').value;
+      if (!db || !nextRoom || !roomList[nextRoom]) return;
       try {
-        const url = new URL(window.location.href);
-        url.searchParams.set('sala', currentRoomId);
-        window.history.replaceState({}, '', url.toString());
-      } catch (e) {
-        // Ignorar en entornos sandbox
-      }
-      if (jitsiApi || document.getElementById('jitsi-active-wrapper') && !document.getElementById('jitsi-active-wrapper').classList.contains('hidden')) {
-        leaveJitsiCall();
-      }
-      connectToRoom(currentRoomId);
-      showToast(`🚪 Entraste a la sala "${currentRoomId}"`);
+        const snapshot = await db.ref(`rooms/${nextRoom}`).once('value');
+        if (!snapshot.exists()) throw new Error('Sala no disponible');
+        // Las reglas comprueban en el servidor que la sala siga vacia.
+        // Si hay alguien dentro, se conserva el chat y el borrado se rechaza.
+        try {
+          await db.ref(`rooms/${nextRoom}/chat`).remove();
+        } catch (error) {
+          if (error.code !== 'PERMISSION_DENIED') throw error;
+          const presence = await db.ref(`rooms/${nextRoom}/presence`).once('value');
+          if (!presence.exists()) throw error;
+        }
+        if (roomAccessRef) roomAccessRef.off();
+        currentRoomId = nextRoom;
+        roomOwner = snapshot.child('owner').val();
+        if (jitsiApi || document.getElementById('jitsi-active-wrapper') && !document.getElementById('jitsi-active-wrapper').classList.contains('hidden')) leaveJitsiCall();
+        connectToRoom(nextRoom);
+        roomAccessRef = db.ref(`rooms/${nextRoom}/members/${myUserId}`);
+        roomAccessRef.on('value', snap => {
+          if (!snap.exists() && currentRoomId === nextRoom) leaveCurrentRoom('Ya no tienes acceso a esta sala');
+        }, () => { if (currentRoomId === nextRoom) leaveCurrentRoom('Ya no tienes acceso a esta sala'); });
+        const url = new URL(location.href); url.searchParams.set('sala', nextRoom); history.replaceState({}, '', url);
+        showToast(`Entraste en ${snapshot.child('name').val()}`);
+      } catch (error) { showToast('No tienes acceso a esta sala'); }
+    }
+
+    function leaveCurrentRoom(message) {
+      detachRoomListeners();
+      if (roomAccessRef) roomAccessRef.off();
+      roomAccessRef = null; currentRoomId = ''; roomOwner = null;
+      if (jitsiApi || document.getElementById('jitsi-active-wrapper') && !document.getElementById('jitsi-active-wrapper').classList.contains('hidden')) leaveJitsiCall();
+      document.querySelectorAll('[id^="decor-item-"]').forEach(node => node.remove());
+      participants = participants.filter(p => p.id === myUserId); renderAllRoomAvatars();
+      renderChatList([]); document.getElementById('room-name-input').value = '';
+      if (message) showToast(message);
+    }
+
+    async function createRoom() {
+      if (!db) return showToast('Conéctate para crear una sala');
+      const name = (prompt('Nombre de la nueva sala:') || '').trim().slice(0, 50);
+      if (!name) return;
+      const ref = db.ref('rooms').push();
+      try {
+        await ref.set({ owner: myUserId, name, members: { [myUserId]: true } });
+        await db.ref(`userRooms/${myUserId}/${ref.key}`).set(name);
+        roomList[ref.key] = name; renderRoomList();
+        document.getElementById('room-name-input').value = ref.key;
+        await switchRoomByInput();
+      } catch (error) { console.error(error); showToast('No se pudo crear la sala'); }
+    }
+
+    function renderRoomList() {
+      const select = document.getElementById('room-name-input');
+      select.replaceChildren(new Option('Elige una sala', ''));
+      Object.entries(roomList).forEach(([id, name]) => select.add(new Option(name, id)));
+      select.value = currentRoomId || '';
+    }
+
+    function copyMyId() {
+      if (!db) return showToast('Conéctate para obtener tu ID');
+      if (navigator.clipboard) navigator.clipboard.writeText(myUserId).then(() => showToast('ID copiado. Envíalo a quien te invite')).catch(() => prompt('Copia tu ID:', myUserId));
+      else prompt('Copia tu ID:', myUserId);
+    }
+
+    async function manageRoom() {
+      if (!currentRoomId || !db) return showToast('Elige una sala');
+      if (roomOwner !== myUserId) return showToast('Solo quien creó la sala puede gestionarla');
+      const action = (prompt('Escribe: invitar, expulsar o eliminar') || '').trim().toLowerCase();
+      try {
+        if (action === 'eliminar') {
+          if (!confirm('¿Eliminar esta sala y todo su contenido?')) return;
+          const roomId = currentRoomId;
+          const members = (await db.ref(`rooms/${roomId}/members`).once('value')).val() || {};
+          for (const uid of Object.keys(members).filter(id => id !== myUserId)) await db.ref(`userRooms/${uid}/${roomId}`).remove();
+          await db.ref(`userRooms/${myUserId}/${roomId}`).remove();
+          await db.ref(`rooms/${roomId}`).remove(); leaveCurrentRoom('Sala eliminada');
+        } else if (action === 'invitar' || action === 'expulsar') {
+          const uid = (prompt('ID de la persona:') || '').trim();
+          if (!/^[A-Za-z0-9_-]{1,128}$/.test(uid) || uid === myUserId) return showToast('ID no válido');
+          if (action === 'invitar') {
+            await roomRef(`members/${uid}`).set(true);
+            await db.ref(`userRooms/${uid}/${currentRoomId}`).set(roomList[currentRoomId]);
+            showToast('Persona invitada');
+          } else {
+            await roomRef(`members/${uid}`).remove();
+            await db.ref(`userRooms/${uid}/${currentRoomId}`).remove();
+            showToast('Acceso retirado');
+          }
+        }
+      } catch (error) { console.error(error); showToast('No se pudo completar la gestión'); }
     }
 
     let highestZ = 60;
@@ -1232,8 +1297,8 @@
 
     function copyRoomLink() {
       try {
-        const roomInput = document.getElementById('room-name-input');
-        const slug = sanitizeRoomSlug(roomInput && roomInput.value ? roomInput.value : currentRoomId);
+        if (!currentRoomId) return showToast('Elige una sala primero');
+        const slug = currentRoomId;
         let shareUrl = '';
         if (window.location.href && window.location.href.startsWith('http')) {
           const url = new URL(window.location.href.split('#')[0]);
@@ -1452,7 +1517,7 @@
 
     function syncAvatarToFirebase(avatarObj) {
       if (!avatarObj || avatarObj.id !== myUserId) return;
-      if (!db || !firebaseConnected) {
+      if (!db || !firebaseConnected || !currentRoomId) {
         showSaveError('el muñeco');
         return;
       }
@@ -2143,14 +2208,14 @@
 
     function syncDecorToFirebase(decorData) {
       if (!decorData || !decorData.id) return;
-      if (!db || !firebaseConnected) { showSaveError(decorData.type === 'photo' ? 'la foto' : 'el objeto'); return; }
+      if (!db || !firebaseConnected || !currentRoomId) { showSaveError(decorData.type === 'photo' ? 'la foto' : 'el objeto'); return; }
       const ref = roomRef(`decor/${decorData.id}`);
       if (ref) ref.set(decorData).catch(() => showSaveError(decorData.type === 'photo' ? 'la foto' : 'el objeto'));
     }
 
     function removeDecorFromFirebase(decorId) {
       if (!decorId) return;
-      if (!db || !firebaseConnected) { showSaveError('la eliminación del objeto'); return; }
+      if (!db || !firebaseConnected || !currentRoomId) { showSaveError('la eliminación del objeto'); return; }
       const ref = roomRef(`decor/${decorId}`);
       if (ref) ref.remove().catch(() => showSaveError('la eliminación del objeto'));
     }
@@ -2285,7 +2350,7 @@
       const payload = { videoId, searchQuery: '', title, updatedAt: Date.now() };
       applyYoutubeState(payload);
       if (broadcast) {
-        const ref = firebaseConnected && roomRef('video');
+        const ref = firebaseConnected && currentRoomId && roomRef('video');
         if (ref) ref.set(payload).catch(() => showSaveError('el vídeo'));
         else showSaveError('el vídeo');
       }
@@ -2334,7 +2399,7 @@
         updatedAt: Date.now()
       };
       applyYoutubeState(payload);
-      const ref = firebaseConnected && roomRef('video');
+      const ref = firebaseConnected && currentRoomId && roomRef('video');
       if (ref) ref.set(payload).catch(() => showSaveError('el vídeo'));
       else showSaveError('el vídeo');
       showToast(`🔍 Buscando "${query}" en YouTube`);
@@ -2421,7 +2486,7 @@
         timestamp: Date.now()
       };
 
-      const ref = firebaseConnected && roomRef('chat');
+      const ref = firebaseConnected && currentRoomId && roomRef('chat');
       if (!ref) {
         showSaveError('el mensaje');
         return;
@@ -2470,7 +2535,7 @@
       activeWrapper.classList.add('flex');
       mountEl.innerHTML = '';
 
-      const roomSlug = `CozyRoom-${sanitizeRoomSlug(currentRoomId)}`;
+      const roomSlug = `CozyRoom-${currentRoomId}`;
       const localUser = participants.find((p) => p.id === myUserId) || { name: myNickname || 'Amiga' };
 
       const apiReady = await loadJitsiExternalApi();
@@ -2872,7 +2937,7 @@
       syncThemeAppearance(themeKey === 'white' || themeKey === 'notebook');
 
       if (broadcast) {
-        const ref = firebaseConnected && roomRef('theme');
+        const ref = firebaseConnected && currentRoomId && roomRef('theme');
         if (ref) ref.set({ preset: themeKey, updatedAt: Date.now() }).catch(() => showSaveError('el fondo'));
         else showSaveError('el fondo');
       }
@@ -3123,6 +3188,10 @@
         activePresenceIds = new Set(Object.keys(presence));
         activePresenceIds.add(myUserId);
         participants = participants.filter((p) => activePresenceIds.has(p.id));
+        // La presencia y los avatares pueden llegar en distinto orden.
+        db.ref(`rooms/${roomId}/avatars`).once('value').then(snapshot => {
+          if (currentRoomId === roomId) onAvatarsValue(snapshot);
+        }).catch(() => {});
         if (!draggingAvatarId) {
           renderAllRoomAvatars();
           renderWardrobeUI();
@@ -3243,7 +3312,7 @@
         if (localAvatar) localAvatar.name = myNickname;
 
         const roomInput = document.getElementById('room-name-input');
-        if (roomInput) roomInput.value = currentRoomId;
+        if (roomInput) roomInput.value = '';
 
         document.querySelectorAll('.draggable-window').forEach((win) => {
           const handle = win.querySelector('.drag-handle');
@@ -3286,8 +3355,17 @@
           renderAllRoomAvatars();
           renderWardrobeUI();
           db = firebase.database();
+          db.ref('.info/connected').on('value', snapshot => updateConnectionBadge(snapshot.val() === true));
 
-          connectToRoom(currentRoomId);
+          const requestedRoom = currentRoomId;
+          currentRoomId = '';
+          db.ref(`userRooms/${myUserId}`).on('value', snapshot => {
+            roomList = snapshot.val() || {}; renderRoomList();
+            if (currentRoomId && !roomList[currentRoomId]) leaveCurrentRoom('Ya no tienes acceso a esta sala');
+            if (!currentRoomId && requestedRoom && roomList[requestedRoom]) {
+              document.getElementById('room-name-input').value = requestedRoom; switchRoomByInput();
+            }
+          });
         } else {
           updateConnectionBadge(false);
           renderOrUpdateDecorElement({ id: 'decor_init_1', type: 'painting', x: 43, y: 14 });

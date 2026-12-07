@@ -26,6 +26,22 @@ test('Dos personas comparten sala, vestidor, chat y decoración', { timeout: 900
     await page.locator('#firebase-status-badge').getByText('Conectado en vivo').waitFor({ timeout: 30000 });
   }
   const [ana, luis] = pages;
+  await ana.evaluate(async () => {
+    const ref = db.ref('rooms').push();
+    await ref.set({ owner: myUserId, name: 'Sala de prueba', members: { [myUserId]: true } });
+    await db.ref(`userRooms/${myUserId}/${ref.key}`).set('Sala de prueba');
+    window.testRoom = ref.key;
+  });
+  const roomId = await ana.evaluate(() => window.testRoom);
+  const luisId = await luis.evaluate(() => myUserId);
+  await ana.evaluate(async ({roomId, luisId}) => {
+    await db.ref(`rooms/${roomId}/members/${luisId}`).set(true);
+    await db.ref(`userRooms/${luisId}/${roomId}`).set('Sala de prueba');
+  }, {roomId, luisId});
+  for (const page of pages) {
+    await page.locator('#room-name-input option').filter({ hasText: 'Sala de prueba' }).waitFor({ state: 'attached' });
+    await page.selectOption('#room-name-input', roomId);
+  }
   await ana.locator('#room-members-badge').getByText('2 en sala').waitFor({ timeout: 15000 });
   await luis.locator('#avatars-layer button').filter({ hasText: 'Ana' }).waitFor();
   assert.equal(await luis.locator('#avatars-layer button').filter({ hasText: 'Ana' }).isDisabled(), true);
@@ -39,4 +55,10 @@ test('Dos personas comparten sala, vestidor, chat y decoración', { timeout: 900
   await luis.locator('#chat-messages').getByText('Hola desde Ana').waitFor({ timeout: 15000 });
   await ana.evaluate(() => document.querySelector('#decor-catalog-grid button').click());
   await luis.locator('[id^="decor-item-"]').first().waitFor({ timeout: 15000 });
+  await ana.evaluate(() => leaveCurrentRoom());
+  await luis.evaluate(() => leaveCurrentRoom());
+  await ana.waitForFunction(async id => !(await db.ref(`rooms/${id}/presence`).once('value')).exists(), roomId);
+  await ana.selectOption('#room-name-input', roomId);
+  await ana.waitForFunction(async id => !(await db.ref(`rooms/${id}/chat`).once('value')).exists(), roomId);
+  assert.equal(await ana.locator('#chat-messages').getByText('Hola desde Ana').count(), 0);
 });

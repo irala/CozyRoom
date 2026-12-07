@@ -40,9 +40,11 @@ Las salas no deben considerarse privadas solo por tener un código: es necesario
 
 La versión publicada puede ir por detrás de los cambios locales. El vestidor permite editar únicamente el muñeco propio desde la interfaz y se muestran avisos si fallan escrituras compartidas. Estas restricciones de interfaz no sustituyen los permisos de Firebase.
 
+Las salas se crean y gestionan por invitación mediante el ID de cada persona. El chat se limpia al volver a entrar en una sala vacía. Para activar estos cambios en producción también hay que publicar las reglas de [Firebase](./FIREBASE.md).
+
 Entre las mejoras identificadas están:
 
-- Probar y aplicar la autenticación y las reglas preparadas en [FIREBASE.md](./FIREBASE.md). Hasta aplicarlas, el control del vestidor en la interfaz no protege frente a escrituras directas.
+- Verificar con dos identidades independientes los flujos en producción y contrastar las reglas publicadas con [FIREBASE.md](./FIREBASE.md).
 - Mejorar la presencia cuando una persona abre varias pestañas y la estabilidad del arrastre.
 - Probar y pulir la experiencia táctil y la accesibilidad en móviles reales.
-- Mejorar los controles de audio y definir límites y limpieza para fotos y mensajes.
+- Mejorar los controles de audio y definir límites y limpieza para fotos.

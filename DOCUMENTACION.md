@@ -4,7 +4,7 @@
 
 CozyRoom es una habitación virtual compartida: permite conversar, mover y vestir muñecos, decorar con objetos y fotos, cambiar el fondo y compartir un vídeo. También integra sonidos ambientales y videollamadas mediante servicios externos.
 
-Este documento describe el estado del código local. La versión de GitHub Pages puede ser distinta. La autenticación anónima se habilitó en la consola según la confirmación de la persona administradora; las reglas de [database.rules.json](./database.rules.json) se han comprobado en el simulador y el emulador, pero no consta que se hayan publicado. No se ha verificado la configuración real actual de la base de datos desde este entorno.
+La aplicación con autenticación anónima está publicada en GitHub Pages. El 29 de noviembre de 2026 se comprobó que carga el SDK de autenticación y muestra conexión activa. Según confirmó la persona administradora, la autenticación anónima está habilitada y las reglas se han publicado en Realtime Database. Las reglas de [database.rules.json](./database.rules.json) se probaron en el simulador y el emulador; no se ha comparado desde este entorno su contenido con las reglas efectivamente publicadas. Queda pendiente verificar en producción los flujos completos con dos identidades independientes.
 
 ## Piezas del proyecto
 
@@ -60,15 +60,15 @@ Se necesitan Node.js, Java y Microsoft Edge instalado. La instalación inicial d
 
 Las pruebas de reglas usan dos identidades y comprueban lecturas, propiedad y validación de avatar y presencia, suplantación y validación del chat, datos compartidos y rutas denegadas. La prueba de navegador abre dos contextos, comprueba la presencia y que no se pueda seleccionar el muñeco ajeno, cambia un nombre, envía un mensaje y añade un objeto para observar su sincronización.
 
-La última ejecución local terminó con **7 pruebas correctas**. Son pruebas de integración con emuladores y navegador, no una certificación de Firebase en producción. No cubren todos los dispositivos, desconexiones y reconexiones, varias pestañas con la misma cuenta, fotos, audio, vídeo, Jitsi, accesibilidad ni experiencia táctil. Las reglas de fondo y vídeo se comprueban por API, no mediante interacción visual.
+La última ejecución local terminó con **9 pruebas correctas**. Son pruebas de integración con emuladores y navegador, no una certificación de Firebase en producción. No cubren todos los dispositivos, desconexiones y reconexiones, varias pestañas con la misma cuenta, fotos, audio, vídeo, Jitsi, accesibilidad ni experiencia táctil. Las reglas de fondo y vídeo se comprueban por API, no mediante interacción visual.
 
 Para una prueba interactiva adicional, consulta [FIREBASE.md](./FIREBASE.md). `?emuladores=1` conecta a los emuladores locales habituales; `?emuladores=pruebas` se reserva a la batería automática. Sin ese parámetro la aplicación intenta usar Firebase real. Ambos modos de emulación solo se permiten desde localhost o 127.0.0.1 y usan el proyecto `demo-cozyroom`.
 
-## Antes de publicar
+## Comprobaciones y futuras publicaciones
 
-1. Confirmar en la consola que el proveedor anónimo está habilitado y guardar una copia de las reglas reales existentes. Comprobar si otras aplicaciones usan esa base de datos.
+1. Antes de modificar reglas nuevamente, guardar una copia de las reglas reales existentes y comprobar si otras aplicaciones usan esa base de datos.
 2. Ejecutar `npm.cmd test` y revisar los casos pendientes que sean necesarios para el uso previsto.
-3. Publicar primero la aplicación compatible con autenticación, comprobar que funciona y coordinar después la aplicación de reglas. Las pestañas de la versión anterior pueden necesitar recargar. No aplicar las reglas nuevas mientras dependa de ellas una versión sin autenticación.
+3. Coordinar cualquier cambio de aplicación y reglas para evitar incompatibilidades. Las pestañas de versiones anteriores pueden necesitar recargar.
 4. Verificar las operaciones reales con dos usuarios, sin datos sensibles, y conservar un procedimiento de vuelta atrás con las reglas anteriores. Publicar las reglas cambia de inmediato la base de datos real.
 
-El procedimiento detallado está en [FIREBASE.md](./FIREBASE.md). Quedan pendientes la privacidad real de las salas, la presencia en varias pestañas, la estabilidad del arrastre, pruebas táctiles y de accesibilidad, controles de audio, y límites y limpieza de mensajes y fotos.
+El procedimiento detallado está en [FIREBASE.md](./FIREBASE.md). Quedan pendientes la verificación de las salas privadas en producción, la presencia en varias pestañas, la estabilidad del arrastre, pruebas táctiles y de accesibilidad, controles de audio y límites para fotos.

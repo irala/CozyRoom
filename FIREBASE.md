@@ -7,15 +7,15 @@ Requiere Node.js, Java y las dependencias instaladas con `npm.cmd install`. En d
 1. `npm.cmd run emuladores`
 2. `npm.cmd run local`
 
-Espera a que los emuladores estén listos y abre `http://127.0.0.1:8080/?emuladores=1` en una ventana normal y otra de incógnito. Entra con nombres distintos en la misma sala y comprueba muñecos, presencia, chat, decoración y fondo. El parámetro es obligatorio para usar los emuladores: sin él se usa Firebase real. La interfaz de los emuladores está en `http://127.0.0.1:4000`.
+Espera a que los emuladores estén listos y abre `http://127.0.0.1:8080/?emuladores=1` en una ventana normal y otra de incógnito. Crea una sala, invita al ID de la otra ventana y comprueba muñecos, presencia, chat, decoración y fondo. El parámetro es obligatorio para usar los emuladores: sin él se usa Firebase real. La interfaz de los emuladores está en `http://127.0.0.1:4000`.
 
 Las cuentas y datos de prueba son temporales. Para detener los procesos, pulsa Ctrl+C en cada terminal. Los recursos externos, como el SDK cargado desde Google, requieren internet.
 
-La aplicación usa Firebase Authentication anónima para asociar cada muñeco y presencia al UID de Firebase. Las reglas propuestas están en [database.rules.json](./database.rules.json). Se han probado en el emulador; todavía deben verificarse y aplicarse en el proyecto Firebase. Su presencia en el repositorio no cambia las reglas publicadas.
+La aplicación usa Firebase Authentication anónima para asociar cada muñeco y presencia al UID de Firebase. Según confirmó la persona administradora, el proveedor anónimo y las reglas se han publicado en Firebase. Las reglas de [database.rules.json](./database.rules.json) se probaron en el simulador y el emulador, pero no se ha comparado desde aquí su contenido con las reglas reales publicadas. La presencia del archivo en el repositorio no actualiza Firebase automáticamente.
 
 La batería automática se ejecuta con `npm.cmd test` y usa emuladores independientes. Requisitos, alcance y decisiones están en [DOCUMENTACION.md](./DOCUMENTACION.md).
 
-## Activación coordinada
+## Referencia para futuros cambios de reglas
 
 1. En Firebase Console, selecciona el proyecto `cozyroom-5f36e`. En Authentication > Sign-in method, habilita el proveedor Anónimo. Revisa los dominios autorizados si es necesario.
 2. Antes de modificar reglas, guarda una copia de las reglas actuales y comprueba que esta instancia de Realtime Database no atiende a otras aplicaciones. Las reglas propuestas deniegan todas las rutas no indicadas y podrían interrumpirlas.
@@ -26,6 +26,17 @@ El cambio de identificador crea un avatar nuevo para cada navegador; no migra au
 
 ## Alcance de la protección
 
-La autenticación anónima identifica una sesión de Firebase, no verifica la identidad real ni restringe quién puede crear una cuenta anónima. Toda persona autenticada que conozca o adivine un código puede leer los datos de esa sala; los códigos no son contraseñas. La decoración, el vídeo y el fondo siguen siendo compartidos y modificables por cualquier usuario autenticado. Los mensajes nuevos solo se pueden crear con el UID propio. Estas reglas no proporcionan privacidad de sala, controles de abuso ni límites completos de datos.
+La autenticación anónima identifica una sesión de Firebase, pero no verifica la identidad real. Las nuevas reglas limitan el acceso a los miembros invitados; deben publicarse para que se apliquen en la base de datos real.
 
-Al borrar los datos del navegador se puede perder la cuenta anónima y obtener otro UID. Evita guardar información sensible hasta diseñar y verificar un sistema de acceso a salas.
+## Salas privadas por invitación
+
+Cada persona pulsa **Mi ID** y envía el identificador a quien creó la sala. La propietaria crea la sala, abre **Gestionar**, escribe `invitar` y pega ese ID. La sala aparecerá en el selector de la persona invitada. Desde el mismo menú puede usar `expulsar` para retirar el acceso o `eliminar` para borrar la sala y su contenido. El enlace de sala solo sirve para localizar una sala a la que ya se ha invitado a la persona.
+
+La identidad es anónima y depende de los datos del navegador: si se borran, se cambia de navegador o dispositivo, habrá que volver a invitar al nuevo ID. La autenticación anónima no permite recuperar la cuenta. Las reglas locales deben publicarse en Firebase Realtime Database junto con la actualización de la web para que esta protección funcione en producción. Las salas antiguas no tienen propietario ni miembros y no serán accesibles con estas reglas; es necesario crear salas nuevas.
+
+La videollamada utiliza Jitsi, un servicio independiente de Firebase: sus permisos no están protegidos por estas reglas. No compartas la dirección de la videollamada con personas ajenas.
+
+
+## Limpieza del chat
+
+Al entrar en una sala, la aplicación intenta borrar el chat anterior. Las reglas solo permiten hacerlo si no hay ninguna presencia registrada, por lo que se conserva mientras haya personas conectadas. El borrado se realiza al volver a entrar, no en el instante en que se marcha la última persona. Tras un cierre inesperado, Firebase puede tardar en detectar la desconexión y retirar la presencia. Hay que publicar las reglas y la aplicación para activar este comportamiento en producción.

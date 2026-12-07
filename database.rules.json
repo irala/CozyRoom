@@ -4,35 +4,52 @@
     ".write": false,
     "rooms": {
       "$room": {
-        ".read": "auth != null",
+        ".read": "auth != null && root.child('rooms').child($room).child('members').child(auth.uid).val() === true",
         "avatars": {
           "$uid": {
-            ".write": "auth != null && auth.uid === $uid",
+            ".write": "auth != null && root.child('rooms').child($room).child('members').child(auth.uid).val() === true && auth.uid === $uid",
             ".validate": "newData.hasChild('id') && newData.child('id').val() === $uid"
           }
         },
         "presence": {
           "$uid": {
-            ".write": "auth != null && auth.uid === $uid",
+            ".write": "auth != null && root.child('rooms').child($room).child('members').child(auth.uid).val() === true && auth.uid === $uid",
             ".validate": "newData.hasChild('id') && newData.child('id').val() === $uid"
           }
         },
         "chat": {
           "$message": {
-            ".write": "auth != null && !data.exists() && newData.exists() && newData.child('senderId').val() === auth.uid",
+            ".write": "auth != null && root.child('rooms').child($room).child('members').child(auth.uid).val() === true && !data.exists() && newData.exists() && newData.child('senderId').val() === auth.uid",
             ".validate": "newData.hasChildren(['senderId', 'sender', 'text', 'timestamp']) && newData.child('text').isString() && newData.child('text').val().length <= 2000"
-          }
+          },
+          ".write": "auth != null && root.child('rooms').child($room).child('members').child(auth.uid).val() === true && !newData.exists() && !root.child('rooms').child($room).child('presence').exists()"
         },
         "decor": {
           "$item": {
-            ".write": "auth != null"
+            ".write": "auth != null && root.child('rooms').child($room).child('members').child(auth.uid).val() === true"
           }
         },
         "video": {
-          ".write": "auth != null"
+          ".write": "auth != null && root.child('rooms').child($room).child('members').child(auth.uid).val() === true"
         },
         "theme": {
-          ".write": "auth != null"
+          ".write": "auth != null && root.child('rooms').child($room).child('members').child(auth.uid).val() === true"
+        },
+        ".write": "auth != null && ((!data.exists() && newData.child('owner').val() === auth.uid && newData.child('members').child(auth.uid).val() === true && newData.hasChildren(['owner', 'name', 'members'])) || (data.exists() && !newData.exists() && data.child('owner').val() === auth.uid))",
+        "members": {
+          "$uid": {
+            ".write": "auth != null && data.parent().parent().child('owner').val() === auth.uid && $uid !== auth.uid",
+            ".validate": "newData.val() === true"
+          }
+        }
+      }
+    },
+    "userRooms": {
+      "$uid": {
+        ".read": "auth != null && auth.uid === $uid",
+        "$room": {
+          ".write": "auth != null && ((root.child('rooms').child($room).child('owner').val() === auth.uid) || (auth.uid === $uid && !newData.exists()))",
+          ".validate": "newData.isString() && newData.val().length <= 50"
         }
       }
     }
