@@ -21,27 +21,29 @@ test('Dos personas comparten sala, vestidor, chat y decoración', { timeout: 900
   const pages = await Promise.all(contexts.map((context) => context.newPage()));
   const room = `sala-${Date.now()}`;
   for (const [index, page] of pages.entries()) {
-    page.on('dialog', (dialog) => dialog.accept(index === 0 ? 'Ana' : 'Luis'));
+    page.on('dialog', (dialog) => {
+      const answer = dialog.type() === 'prompt' ? (index === 0 ? 'Ana' : 'Luis') : undefined;
+      dialog.accept(answer).catch(() => {});
+    });
     await page.goto(`http://127.0.0.1:${server.address().port}/?emuladores=pruebas&sala=${room}`, { waitUntil: 'domcontentloaded' });
     await page.locator('#firebase-status-badge').getByText('Conectado en vivo').waitFor({ timeout: 30000 });
   }
   const [ana, luis] = pages;
-  await ana.evaluate(async () => {
-    const ref = db.ref('rooms').push();
-    await ref.set({ owner: myUserId, name: 'Sala de prueba', members: { [myUserId]: true } });
-    await db.ref(`userRooms/${myUserId}/${ref.key}`).set('Sala de prueba');
-    window.testRoom = ref.key;
-  });
-  const roomId = await ana.evaluate(() => window.testRoom);
-  const luisId = await luis.evaluate(() => myUserId);
-  await ana.evaluate(async ({roomId, luisId}) => {
-    await db.ref(`rooms/${roomId}/members/${luisId}`).set(true);
-    await db.ref(`userRooms/${luisId}/${roomId}`).set('Sala de prueba');
-  }, {roomId, luisId});
-  for (const page of pages) {
-    await page.locator('#room-name-input option').filter({ hasText: 'Sala de prueba' }).waitFor({ state: 'attached' });
-    await page.selectOption('#room-name-input', roomId);
-  }
+  await ana.getByRole('button', { name: 'Mis salas' }).click();
+  await ana.locator('#new-room-name').fill('Sala de prueba');
+  await ana.getByRole('button', { name: 'Crear', exact: true }).click();
+  await ana.getByText('Sala creada. Ya puedes invitar a otras personas.').waitFor();
+  const roomId = await ana.locator('#room-name-input').inputValue();
+  await luis.getByRole('button', { name: 'Mis salas' }).click();
+  const luisId = await luis.locator('#my-room-id').inputValue();
+  await ana.locator('#invite-room-id').fill(luisId);
+  await ana.getByRole('button', { name: 'Invitar', exact: true }).click();
+  await ana.getByText('Invitación enviada. La sala aparecerá en su selector.').waitFor();
+  await ana.locator('#room-member-list').getByText(luisId).waitFor();
+  await ana.getByRole('button', { name: 'Cerrar salas' }).click();
+  await luis.getByRole('button', { name: 'Cerrar salas' }).click();
+  await luis.locator('#room-name-input option').filter({ hasText: 'Sala de prueba' }).waitFor({ state: 'attached' });
+  await luis.selectOption('#room-name-input', roomId);
   await ana.locator('#room-members-badge').getByText('2 en sala').waitFor({ timeout: 15000 });
   await luis.locator('#avatars-layer button').filter({ hasText: 'Ana' }).waitFor();
   assert.equal(await luis.locator('#avatars-layer button').filter({ hasText: 'Ana' }).isDisabled(), true);
@@ -55,10 +57,61 @@ test('Dos personas comparten sala, vestidor, chat y decoración', { timeout: 900
   await luis.locator('#chat-messages').getByText('Hola desde Ana').waitFor({ timeout: 15000 });
   await ana.evaluate(() => document.querySelector('#decor-catalog-grid button').click());
   await luis.locator('[id^="decor-item-"]').first().waitFor({ timeout: 15000 });
+  await ana.evaluate(() => {
+    document.querySelectorAll('#wardrobe-shapes-grid button')[3].click();
+    applyPresetBg('forest', true);
+    selectYoutubeTrack('7NOSDKb0HlU', 'Piano', true);
+    setAmbientEffect('rain');
+    setCountdownMinutes(15);
+  });
+  await ana.waitForFunction(async id => (await db.ref(`rooms/${id}/avatars/${myUserId}/shape`).once('value')).val() === 'sylvanian', roomId);
+  await luis.waitForFunction(() => document.body.classList.contains('bg-theme-forest'));
+  await ana.getByRole('button', { name: 'Mis salas' }).click();
+  await ana.locator('#new-room-name').fill('Otra sala');
+  await ana.getByRole('button', { name: 'Crear', exact: true }).click();
+  await ana.waitForFunction(id => currentRoomId && currentRoomId !== id, roomId);
+  const secondRoom = await ana.evaluate(() => currentRoomId);
+  await ana.getByRole('button', { name: 'Cerrar salas' }).click();
+  await ana.waitForFunction(() => getActiveAvatar().shape === 'reader');
+  assert.equal(await ana.evaluate(() => document.body.classList.contains('bg-theme-night')), true);
+  assert.equal(await ana.locator('[id^="decor-item-"]').count(), 0);
+  assert.equal(await ana.evaluate(() => ambientMode), 'none');
+  assert.equal(await ana.locator('#clock-display').textContent(), '30:00');
+  await ana.evaluate(() => {
+    document.querySelectorAll('#wardrobe-shapes-grid button')[2].click();
+    document.getElementById('custom-bg-url-input').value = 'https://example.com/fondo.jpg';
+    applyCustomBgUrl();
+    setAmbientEffect('fireflies');
+  });
+  await ana.waitForFunction(async id => (await db.ref(`rooms/${id}/avatars/${myUserId}/shape`).once('value')).val() === 'bear', secondRoom);
+  await ana.waitForFunction(async id => (await db.ref(`rooms/${id}/theme/image`).once('value')).val() === 'https://example.com/fondo.jpg', secondRoom);
+  await ana.selectOption('#room-name-input', roomId);
+  await ana.waitForFunction(() => getActiveAvatar().shape === 'sylvanian' && document.body.classList.contains('bg-theme-forest'));
+  await ana.locator('[id^="decor-item-"]').first().waitFor();
+  assert.equal(await ana.evaluate(() => ambientMode), 'rain');
+  assert.equal(await ana.locator('#clock-display').textContent(), '15:00');
+  assert.equal(await ana.locator('#youtube-now-playing').textContent(), 'Piano');
+  await ana.selectOption('#room-name-input', secondRoom);
+  await ana.waitForFunction(() => getActiveAvatar().shape === 'bear' && !document.getElementById('custom-bg-image').classList.contains('opacity-0'));
+  assert.equal(await ana.locator('[id^="decor-item-"]').count(), 0);
+  assert.equal(await ana.evaluate(() => ambientMode), 'fireflies');
+  await ana.reload({ waitUntil: 'domcontentloaded' });
+  await ana.waitForFunction(id => currentRoomId === id && getActiveAvatar().shape === 'bear' && !document.getElementById('custom-bg-image').classList.contains('opacity-0'), secondRoom, { timeout: 30000 });
+  assert.equal(await ana.evaluate(() => ambientMode), 'fireflies');
+  await ana.selectOption('#room-name-input', roomId);
+  await ana.waitForFunction(() => getActiveAvatar().shape === 'sylvanian');
   await ana.evaluate(() => leaveCurrentRoom());
   await luis.evaluate(() => leaveCurrentRoom());
   await ana.waitForFunction(async id => !(await db.ref(`rooms/${id}/presence`).once('value')).exists(), roomId);
   await ana.selectOption('#room-name-input', roomId);
   await ana.waitForFunction(async id => !(await db.ref(`rooms/${id}/chat`).once('value')).exists(), roomId);
   assert.equal(await ana.locator('#chat-messages').getByText('Hola desde Ana').count(), 0);
+  await ana.getByRole('button', { name: 'Mis salas' }).click();
+  await ana.getByRole('button', { name: 'Retirar acceso' }).click();
+  await ana.locator('#room-confirm-action').click();
+  await ana.getByText('Acceso retirado.').waitFor();
+  await luis.locator('#room-name-input option').filter({ hasText: 'Sala de prueba' }).waitFor({ state: 'detached' });
+  await ana.getByRole('button', { name: 'Eliminar esta sala' }).click();
+  await ana.locator('#room-confirm-action').click();
+  await ana.getByText('Sala eliminada.').waitFor();
 });

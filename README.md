@@ -6,10 +6,10 @@ CozyRoom es una habitación virtual compartida para pasar un rato en compañía:
 
 1. Abre [CozyRoom](https://irala.github.io/CozyRoom/).
 2. Elige tu nickname cuando se solicite. Puedes cambiarlo después desde el vestidor.
-3. Escribe un código de sala y pulsa **Ir**. Si no eliges otro, entrarás en `sala-principal`.
-4. Pulsa **Invitar** o **Copiar enlace de sala** y comparte el enlace con quienes quieras invitar.
+3. Abre **Mis salas** y crea una sala con un nombre, o elige una sala a la que te hayan invitado.
+4. Para invitar a alguien, pídele que copie su ID desde **Mis salas**; pégalo en el apartado **Invitar a una persona** de tu sala y pulsa **Invitar**.
 
-> Los códigos de sala no son contraseñas. No compartas información sensible hasta haber revisado los permisos de acceso de Firebase.
+> Las invitaciones dependen de la identidad anónima del navegador y de las reglas de Firebase publicadas. Consulta [FIREBASE.md](./FIREBASE.md) para conocer los límites y la configuración.
 
 ## Qué puedes hacer
 
@@ -41,6 +41,8 @@ Las salas no deben considerarse privadas solo por tener un código: es necesario
 La versión publicada puede ir por detrás de los cambios locales. El vestidor permite editar únicamente el muñeco propio desde la interfaz y se muestran avisos si fallan escrituras compartidas. Estas restricciones de interfaz no sustituyen los permisos de Firebase.
 
 Las salas se crean y gestionan por invitación mediante el ID de cada persona. El chat se limpia al volver a entrar en una sala vacía. Para activar estos cambios en producción también hay que publicar las reglas de [Firebase](./FIREBASE.md).
+
+Cada sala conserva sus propios muñecos, decoración, fondo y vídeo. Los efectos, el sonido seleccionado y el temporizador son locales al navegador y se guardan por sala.
 
 Entre las mejoras identificadas están:
 

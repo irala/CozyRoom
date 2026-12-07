@@ -236,9 +236,7 @@
         <select id="room-name-input" aria-label="Mis salas" onchange="switchRoomByInput()" class="font-cozy-title bg-stone-800 text-white rounded-xl text-xs px-2 py-1 max-w-40">
           <option value="">Elige una sala</option>
         </select>
-        <button type="button" onclick="createRoom()" class="px-2 py-1 rounded-xl text-xs bg-white/10">Crear sala</button>
-        <button type="button" onclick="manageRoom()" class="px-2 py-1 rounded-xl text-xs bg-white/10">Gestionar</button>
-        <button type="button" onclick="copyMyId()" class="px-2 py-1 rounded-xl text-xs bg-white/10">Mi ID</button>
+        <button type="button" onclick="openRoomsPanel()" class="px-3 py-1.5 rounded-xl text-xs font-bold bg-white/10 hover:bg-white/20">Mis salas</button>
       </div>
     </div>
 
@@ -290,15 +288,46 @@
 
       <button
         type="button"
-        onclick="copyRoomLink()"
+        onclick="openRoomsPanel()"
         class="flex items-center gap-1.5 px-3 py-1.5 rounded-2xl text-xs font-bold bg-gradient-to-r from-amber-300 to-orange-300 text-stone-900 hover:brightness-105 active:scale-95 transition-all shadow-sm cursor-pointer"
       >
         <i class="ph-bold ph-link text-sm"></i>
-        <span class="hidden sm:inline">Copiar enlace de sala</span>
+        <span class="hidden sm:inline">Invitar personas</span>
         <span class="sm:hidden">Invitar</span>
       </button>
     </div>
   </header>
+
+  <section id="rooms-panel" class="hidden fixed inset-0 z-[1000] bg-black/60 p-4 overflow-y-auto" role="dialog" aria-modal="true" aria-labelledby="rooms-title">
+    <div class="mx-auto my-6 w-full max-w-xl rounded-3xl border border-white/15 bg-stone-900 text-stone-100 shadow-2xl p-5 sm:p-6">
+      <div class="flex items-start justify-between gap-4">
+        <div><p class="text-amber-300 text-xs font-bold uppercase tracking-widest">Tu espacio privado</p><h2 id="rooms-title" class="font-cozy-title text-2xl mt-1">Mis salas</h2><p class="text-sm text-stone-300 mt-1">Crea un espacio o elige una sala en el selector de arriba.</p></div>
+        <button type="button" onclick="closeRoomsPanel()" aria-label="Cerrar salas" class="rounded-xl bg-white/10 hover:bg-white/20 px-3 py-2">✕</button>
+      </div>
+      <div class="mt-5"><label for="rooms-panel-select" class="block text-sm font-bold">Elegir una sala</label><select id="rooms-panel-select" onchange="document.getElementById('room-name-input').value = this.value; switchRoomByInput()" class="mt-2 w-full rounded-xl bg-stone-800 border border-white/20 px-3 py-2 text-sm text-white"><option value="">Elige una sala</option></select></div>
+      <form onsubmit="createRoom(event)" class="mt-5 rounded-2xl bg-white/5 border border-white/10 p-4">
+        <label for="new-room-name" class="block font-bold text-sm">Crear una sala</label>
+        <p class="text-xs text-stone-300 mt-1">Ponle un nombre para reconocerla después.</p>
+        <div class="flex gap-2 mt-3"><input id="new-room-name" required maxlength="50" placeholder="Por ejemplo, Tardes de lectura" class="min-w-0 flex-1 rounded-xl bg-stone-800 border border-white/20 px-3 py-2 text-sm text-white"><button type="submit" class="rounded-xl bg-amber-300 text-stone-900 px-4 py-2 text-sm font-bold">Crear</button></div>
+      </form>
+      <div class="mt-4 rounded-2xl bg-white/5 border border-white/10 p-4">
+        <h3 class="font-bold text-sm">Para que te inviten</h3>
+        <p class="text-xs text-stone-300 mt-1">Copia tu ID y envíaselo a quien haya creado la sala. Después encontrarás la invitación en el selector de salas.</p>
+        <div class="flex gap-2 mt-3"><input id="my-room-id" readonly aria-label="Tu ID para recibir invitaciones" class="min-w-0 flex-1 rounded-xl bg-stone-800 border border-white/20 px-3 py-2 text-xs text-stone-200"><button type="button" onclick="copyMyId()" class="rounded-xl bg-white/10 hover:bg-white/20 px-3 py-2 text-sm font-semibold">Copiar ID</button></div>
+      </div>
+      <div id="room-management" class="mt-4 rounded-2xl bg-white/5 border border-white/10 p-4">
+        <h3 id="room-management-title" class="font-bold text-sm">Gestionar la sala</h3>
+        <p id="room-management-hint" class="text-xs text-stone-300 mt-1">Elige una sala para ver sus opciones.</p>
+        <div id="owner-room-controls" class="hidden">
+          <form onsubmit="inviteRoomMember(event)" class="mt-4"><label for="invite-room-id" class="block text-sm font-semibold">Invitar a una persona</label><p class="text-xs text-stone-300 mt-1">Pídele que copie su ID y pégalo aquí.</p><div class="flex gap-2 mt-2"><input id="invite-room-id" required maxlength="128" placeholder="ID de la persona" class="min-w-0 flex-1 rounded-xl bg-stone-800 border border-white/20 px-3 py-2 text-sm text-white"><button type="submit" class="rounded-xl bg-amber-300 text-stone-900 px-4 py-2 text-sm font-bold">Invitar</button></div></form>
+          <div class="mt-4"><h4 class="text-sm font-semibold">Personas con acceso</h4><p class="text-xs text-stone-300 mt-1">Puedes retirar el acceso a quien ya no quieras invitar.</p><div id="room-member-list" class="mt-2 space-y-2"></div></div>
+          <div class="mt-4 pt-4 border-t border-white/10"><button type="button" onclick="showRoomConfirmation('delete')" class="text-sm font-semibold text-red-300 hover:text-red-200">Eliminar esta sala</button></div>
+        </div>
+        <div id="room-confirmation" class="hidden mt-4 rounded-xl border border-red-400/40 bg-red-400/10 p-3" role="alert"><p id="room-confirmation-text" class="text-sm"></p><div class="flex gap-2 mt-3"><button id="room-confirm-action" type="button" class="rounded-xl bg-red-400 text-stone-950 px-3 py-2 text-sm font-bold">Confirmar</button><button type="button" onclick="hideRoomConfirmation()" class="rounded-xl bg-white/10 px-3 py-2 text-sm">Cancelar</button></div></div>
+      </div>
+      <p id="rooms-feedback" class="mt-3 text-sm text-amber-200" role="status" aria-live="polite"></p>
+    </div>
+  </section>
 
   <!-- =========================================================
        LIENZO PRINCIPAL DE LA HABITACIÓN
@@ -1124,10 +1153,13 @@
     let roomList = {};
     let roomAccessRef = null;
     let roomOwner = null;
+    let roomSwitchVersion = 0;
 
     async function switchRoomByInput() {
       const nextRoom = document.getElementById('room-name-input').value;
       if (!db || !nextRoom || !roomList[nextRoom]) return;
+      if (nextRoom === currentRoomId) return;
+      const switchVersion = ++roomSwitchVersion;
       try {
         const snapshot = await db.ref(`rooms/${nextRoom}`).once('value');
         if (!snapshot.exists()) throw new Error('Sala no disponible');
@@ -1140,21 +1172,27 @@
           const presence = await db.ref(`rooms/${nextRoom}/presence`).once('value');
           if (!presence.exists()) throw error;
         }
+        if (switchVersion !== roomSwitchVersion) return;
+        saveLocalRoomSettings();
         if (roomAccessRef) roomAccessRef.off();
         currentRoomId = nextRoom;
         roomOwner = snapshot.child('owner').val();
+        renderRoomList();
         if (jitsiApi || document.getElementById('jitsi-active-wrapper') && !document.getElementById('jitsi-active-wrapper').classList.contains('hidden')) leaveJitsiCall();
-        connectToRoom(nextRoom);
+        connectToRoom(nextRoom, snapshot.child(`avatars/${myUserId}`).val());
+        renderRoomsPanel();
         roomAccessRef = db.ref(`rooms/${nextRoom}/members/${myUserId}`);
         roomAccessRef.on('value', snap => {
           if (!snap.exists() && currentRoomId === nextRoom) leaveCurrentRoom('Ya no tienes acceso a esta sala');
         }, () => { if (currentRoomId === nextRoom) leaveCurrentRoom('Ya no tienes acceso a esta sala'); });
         const url = new URL(location.href); url.searchParams.set('sala', nextRoom); history.replaceState({}, '', url);
         showToast(`Entraste en ${snapshot.child('name').val()}`);
-      } catch (error) { showToast('No tienes acceso a esta sala'); }
+      } catch (error) { renderRoomList(); showToast('No se pudo entrar en la sala. Comprueba tu conexión y acceso.'); }
     }
 
     function leaveCurrentRoom(message) {
+      ++roomSwitchVersion;
+      saveLocalRoomSettings();
       detachRoomListeners();
       if (roomAccessRef) roomAccessRef.off();
       roomAccessRef = null; currentRoomId = ''; roomOwner = null;
@@ -1162,13 +1200,35 @@
       document.querySelectorAll('[id^="decor-item-"]').forEach(node => node.remove());
       participants = participants.filter(p => p.id === myUserId); renderAllRoomAvatars();
       renderChatList([]); document.getElementById('room-name-input').value = '';
+      resetRoomDisplay();
+      restoreLocalRoomSettings('');
+      renderRoomList();
+      renderRoomsPanel();
       if (message) showToast(message);
     }
 
-    async function createRoom() {
+    function openRoomsPanel() {
+      document.getElementById('rooms-panel').classList.remove('hidden');
+      document.getElementById('rooms-feedback').textContent = '';
+      renderRoomsPanel();
+      document.getElementById('new-room-name').focus();
+    }
+
+    function closeRoomsPanel() {
+      document.getElementById('rooms-panel').classList.add('hidden');
+      hideRoomConfirmation();
+    }
+
+    function roomFeedback(message) {
+      document.getElementById('rooms-feedback').textContent = message;
+    }
+
+    async function createRoom(event) {
+      if (event) event.preventDefault();
       if (!db) return showToast('Conéctate para crear una sala');
-      const name = (prompt('Nombre de la nueva sala:') || '').trim().slice(0, 50);
-      if (!name) return;
+      const input = document.getElementById('new-room-name');
+      const name = input.value.trim().slice(0, 50);
+      if (!name) return roomFeedback('Escribe un nombre para la sala.');
       const ref = db.ref('rooms').push();
       try {
         await ref.set({ owner: myUserId, name, members: { [myUserId]: true } });
@@ -1176,48 +1236,108 @@
         roomList[ref.key] = name; renderRoomList();
         document.getElementById('room-name-input').value = ref.key;
         await switchRoomByInput();
-      } catch (error) { console.error(error); showToast('No se pudo crear la sala'); }
+        input.value = '';
+        roomFeedback('Sala creada. Ya puedes invitar a otras personas.');
+      } catch (error) { console.error(error); roomFeedback('No se pudo crear la sala. Comprueba la conexión.'); }
     }
 
     function renderRoomList() {
-      const select = document.getElementById('room-name-input');
-      select.replaceChildren(new Option('Elige una sala', ''));
-      Object.entries(roomList).forEach(([id, name]) => select.add(new Option(name, id)));
-      select.value = currentRoomId || '';
+      for (const select of [document.getElementById('room-name-input'), document.getElementById('rooms-panel-select')]) {
+        select.replaceChildren(new Option('Elige una sala', ''));
+        Object.entries(roomList).forEach(([id, name]) => select.add(new Option(name, id)));
+        select.value = currentRoomId || '';
+      }
+      if (!document.getElementById('rooms-panel').classList.contains('hidden')) renderRoomsPanel();
     }
 
     function copyMyId() {
-      if (!db) return showToast('Conéctate para obtener tu ID');
-      if (navigator.clipboard) navigator.clipboard.writeText(myUserId).then(() => showToast('ID copiado. Envíalo a quien te invite')).catch(() => prompt('Copia tu ID:', myUserId));
-      else prompt('Copia tu ID:', myUserId);
+      if (!db) return roomFeedback('Conéctate para obtener tu ID.');
+      const input = document.getElementById('my-room-id');
+      const selectId = () => { input.focus(); input.select(); roomFeedback('Selecciona y copia tu ID.'); };
+      if (navigator.clipboard) navigator.clipboard.writeText(myUserId).then(() => roomFeedback('ID copiado. Envíalo a quien te vaya a invitar.')).catch(selectId);
+      else selectId();
     }
 
-    async function manageRoom() {
-      if (!currentRoomId || !db) return showToast('Elige una sala');
-      if (roomOwner !== myUserId) return showToast('Solo quien creó la sala puede gestionarla');
-      const action = (prompt('Escribe: invitar, expulsar o eliminar') || '').trim().toLowerCase();
+    async function renderRoomsPanel() {
+      const input = document.getElementById('my-room-id');
+      if (!input) return;
+      input.value = db ? myUserId : 'Conectando...';
+      const controls = document.getElementById('owner-room-controls');
+      const title = document.getElementById('room-management-title');
+      const hint = document.getElementById('room-management-hint');
+      const isOwner = !!currentRoomId && roomOwner === myUserId;
+      controls.classList.toggle('hidden', !isOwner);
+      title.textContent = currentRoomId ? `Sala: ${roomList[currentRoomId] || 'Sala'}` : 'Gestionar la sala';
+      hint.textContent = !currentRoomId ? 'Elige una sala para ver sus opciones.' : isOwner ? 'Tú creaste esta sala y decides quién puede entrar.' : 'Estás invitada a esta sala. Quien la creó gestiona el acceso.';
+      hideRoomConfirmation();
+      if (!isOwner || !db) return;
+      const roomId = currentRoomId;
+      const list = document.getElementById('room-member-list');
+      list.textContent = 'Cargando personas...';
       try {
-        if (action === 'eliminar') {
-          if (!confirm('¿Eliminar esta sala y todo su contenido?')) return;
-          const roomId = currentRoomId;
-          const members = (await db.ref(`rooms/${roomId}/members`).once('value')).val() || {};
-          for (const uid of Object.keys(members).filter(id => id !== myUserId)) await db.ref(`userRooms/${uid}/${roomId}`).remove();
-          await db.ref(`userRooms/${myUserId}/${roomId}`).remove();
-          await db.ref(`rooms/${roomId}`).remove(); leaveCurrentRoom('Sala eliminada');
-        } else if (action === 'invitar' || action === 'expulsar') {
-          const uid = (prompt('ID de la persona:') || '').trim();
-          if (!/^[A-Za-z0-9_-]{1,128}$/.test(uid) || uid === myUserId) return showToast('ID no válido');
-          if (action === 'invitar') {
-            await roomRef(`members/${uid}`).set(true);
-            await db.ref(`userRooms/${uid}/${currentRoomId}`).set(roomList[currentRoomId]);
-            showToast('Persona invitada');
-          } else {
-            await roomRef(`members/${uid}`).remove();
-            await db.ref(`userRooms/${uid}/${currentRoomId}`).remove();
-            showToast('Acceso retirado');
+        const members = (await db.ref(`rooms/${roomId}/members`).once('value')).val() || {};
+        if (currentRoomId !== roomId) return;
+        list.replaceChildren();
+        for (const uid of Object.keys(members)) {
+          const row = document.createElement('div');
+          row.className = 'flex items-center justify-between gap-2 rounded-xl bg-stone-800 px-3 py-2';
+          const label = document.createElement('span');
+          label.className = 'text-xs break-all';
+          label.textContent = uid === myUserId ? 'Tú (creadora)' : uid;
+          row.appendChild(label);
+          if (uid !== myUserId) {
+            const button = document.createElement('button');
+            button.type = 'button'; button.className = 'shrink-0 text-xs font-bold text-red-300';
+            button.textContent = 'Retirar acceso'; button.onclick = () => showRoomConfirmation('remove', uid);
+            row.appendChild(button);
           }
+          list.appendChild(row);
         }
-      } catch (error) { console.error(error); showToast('No se pudo completar la gestión'); }
+      } catch (error) { list.textContent = 'No se pudo cargar la lista de personas.'; }
+    }
+
+    async function inviteRoomMember(event) {
+      event.preventDefault();
+      if (!db || !currentRoomId || roomOwner !== myUserId) return roomFeedback('Solo quien creó la sala puede invitar.');
+      const input = document.getElementById('invite-room-id');
+      const uid = input.value.trim();
+      if (!/^[A-Za-z0-9_-]{1,128}$/.test(uid) || uid === myUserId) return roomFeedback('Revisa el ID: debe ser el de otra persona.');
+      const roomId = currentRoomId;
+      try {
+        await db.ref(`rooms/${roomId}/members/${uid}`).set(true);
+        await db.ref(`userRooms/${uid}/${roomId}`).set(roomList[roomId]);
+        input.value = ''; await renderRoomsPanel();
+        roomFeedback('Invitación enviada. La sala aparecerá en su selector.');
+      } catch (error) { console.error(error); roomFeedback('No se pudo completar la invitación. Vuelve a intentarlo.'); }
+    }
+
+    function hideRoomConfirmation() {
+      document.getElementById('room-confirmation').classList.add('hidden');
+    }
+
+    function showRoomConfirmation(action, uid) {
+      const box = document.getElementById('room-confirmation');
+      const roomId = currentRoomId;
+      document.getElementById('room-confirmation-text').textContent = action === 'delete' ? '¿Eliminar esta sala y todo su contenido? Esta acción no se puede deshacer.' : `¿Retirar el acceso a ${uid}?`;
+      box.classList.remove('hidden');
+      document.getElementById('room-confirm-action').onclick = async () => {
+        if (!db || currentRoomId !== roomId || roomOwner !== myUserId) return;
+        try {
+          if (action === 'delete') {
+            const members = (await db.ref(`rooms/${roomId}/members`).once('value')).val() || {};
+            for (const id of Object.keys(members).filter(id => id !== myUserId)) await db.ref(`userRooms/${id}/${roomId}`).remove();
+            await db.ref(`userRooms/${myUserId}/${roomId}`).remove();
+            await db.ref(`rooms/${roomId}`).remove();
+            if (currentRoomId === roomId) leaveCurrentRoom();
+            roomFeedback('Sala eliminada.');
+          } else {
+            await db.ref(`rooms/${roomId}/members/${uid}`).remove();
+            await db.ref(`userRooms/${uid}/${roomId}`).remove();
+            await renderRoomsPanel(); roomFeedback('Acceso retirado.');
+          }
+          hideRoomConfirmation();
+        } catch (error) { console.error(error); roomFeedback('No se pudo completar la acción. Vuelve a intentarlo.'); }
+      };
     }
 
     let highestZ = 60;
@@ -2180,8 +2300,10 @@
         return;
       }
 
+      const uploadRoomId = currentRoomId;
       try {
         const imageData = await compressDecorImage(file);
+        if (!uploadRoomId || currentRoomId !== uploadRoomId) return showToast('La sala cambió antes de cargar la foto');
         const decorId = 'photo_' + Date.now() + '_' + Math.random().toString(36).slice(2, 6);
         const label = file.name.replace(/\.[^/.]+$/, '').trim().slice(0, 24) || 'Foto';
         const payload = {
@@ -2943,20 +3065,27 @@
       }
     }
 
-    function setCustomBackgroundImage(src) {
+    function setCustomBackgroundImage(src, dimmerValue) {
       const customImg = document.getElementById('custom-bg-image');
       const dimmer = document.getElementById('custom-bg-dimmer');
       const slider = document.getElementById('bg-dimmer-slider');
-      const sliderVal = slider ? Number(slider.value) : 20;
+      const sliderVal = dimmerValue == null ? (slider ? Number(slider.value) : 20) : Number(dimmerValue);
+      if (slider) slider.value = sliderVal;
 
       if (customImg) {
-        customImg.style.backgroundImage = `url("${src}")`;
+        customImg.style.backgroundImage = `url(${JSON.stringify(src)})`;
         customImg.classList.remove('opacity-0');
       }
       if (dimmer) {
         dimmer.style.opacity = String(sliderVal / 100);
       }
       syncThemeAppearance(false);
+    }
+
+    function saveCustomBackground(src, dimmerValue) {
+      const ref = firebaseConnected && currentRoomId && roomRef('theme');
+      if (!ref) return showSaveError('el fondo');
+      ref.set({ image: src, dimmer: dimmerValue, updatedAt: Date.now() }).catch(() => showSaveError('el fondo'));
     }
 
     function applyCustomBgUrl() {
@@ -2966,21 +3095,25 @@
         showToast('⚠️ Pega el enlace de una imagen o GIF');
         return;
       }
+      if (!/^https?:\/\//i.test(url)) return showToast('Introduce un enlace que empiece por http o https');
       setCustomBackgroundImage(url);
+      saveCustomBackground(url, Number(document.getElementById('bg-dimmer-slider').value));
       showToast('🖼️ Fondo personalizado aplicado');
     }
 
-    function handleLocalBgUpload(event) {
+    async function handleLocalBgUpload(event) {
       const file = event.target && event.target.files ? event.target.files[0] : null;
       if (!file) return;
-      const reader = new FileReader();
-      reader.onload = (e) => {
-        if (e.target && e.target.result) {
-          setCustomBackgroundImage(e.target.result);
-          showToast('📸 Imagen cargada como fondo');
-        }
-      };
-      reader.readAsDataURL(file);
+      if (!file.type.startsWith('image/') || file.size > 8 * 1024 * 1024) return showToast('Elige una imagen de menos de 8 MB');
+      const roomId = currentRoomId;
+      try {
+        const image = await compressDecorImage(file);
+        if (!roomId || currentRoomId !== roomId) return showToast('La sala cambió antes de cargar la imagen');
+        setCustomBackgroundImage(image);
+        saveCustomBackground(image, Number(document.getElementById('bg-dimmer-slider').value));
+        showToast('📸 Imagen cargada como fondo');
+      } catch (error) { showToast('No se pudo cargar la imagen'); }
+      finally { event.target.value = ''; }
     }
 
     function updateBgDimmer(val) {
@@ -2988,6 +3121,16 @@
       const dimmer = document.getElementById('custom-bg-dimmer');
       if (customImg && dimmer && !customImg.classList.contains('opacity-0')) {
         dimmer.style.opacity = String(Number(val) / 100);
+        const roomId = currentRoomId;
+        clearTimeout(updateBgDimmer.timer);
+        updateBgDimmer.timer = setTimeout(async () => {
+          if (!roomId || roomId !== currentRoomId) return;
+          try {
+            const ref = db.ref(`rooms/${roomId}/theme`);
+            const theme = (await ref.once('value')).val();
+            if (theme && theme.image && currentRoomId === roomId) await ref.update({ dimmer: Number(val) });
+          } catch (error) { showSaveError('el fondo'); }
+        }, 300);
       }
     }
 
@@ -3132,6 +3275,51 @@
     // ---------------------------------------------------------
     // 10. CONEXIÓN EN TIEMPO REAL CON FIREBASE
     // ---------------------------------------------------------
+    function saveLocalRoomSettings() {
+      if (!currentRoomId) return;
+      try {
+        localStorage.setItem(`cozyroom_settings_${myUserId}_${currentRoomId}`, JSON.stringify({
+          effect: ambientMode, sound: ambientSoundMode,
+          clockMode, countdownBaseSec, clockSec, minutesToday, secTick
+        }));
+      } catch (error) { console.warn('No se pudieron guardar los ajustes locales de la sala', error); }
+    }
+
+    function restoreLocalRoomSettings(roomId) {
+      let settings = {};
+      try { settings = JSON.parse(localStorage.getItem(`cozyroom_settings_${myUserId}_${roomId}`) || '{}'); } catch (error) {}
+      stopAmbientAudio();
+      document.getElementById('ambient-audio-icon').className = 'ph-fill ph-speaker-slash text-amber-300 text-sm';
+      ambientSoundMode = AMBIENT_SOUND_NAMES[settings.sound] ? settings.sound : 'rain';
+      document.getElementById('ambient-sound-select').value = ambientSoundMode;
+      document.getElementById('ambient-audio-label').textContent = AMBIENT_SOUND_NAMES[ambientSoundMode];
+      setAmbientEffect(['none', 'rain', 'fireflies'].includes(settings.effect) ? settings.effect : 'none');
+      countdownBaseSec = Number.isFinite(settings.countdownBaseSec) ? settings.countdownBaseSec : 30 * 60;
+      switchClockMode(settings.clockMode === 'stopwatch' ? 'stopwatch' : 'countdown');
+      clockSec = Number.isFinite(settings.clockSec) ? settings.clockSec : clockSec;
+      minutesToday = Number.isFinite(settings.minutesToday) ? settings.minutesToday : 20;
+      secTick = Number.isFinite(settings.secTick) ? settings.secTick : 0;
+      document.getElementById('today-minutes-badge').textContent = `${minutesToday} min`;
+      document.getElementById('today-progress-bar').style.width = `${Math.min(100, Math.round(minutesToday / 60 * 100))}%`;
+      updateClockUI();
+    }
+
+    function resetRoomDisplay() {
+      document.querySelectorAll('[id^="decor-item-"]').forEach(node => node.remove());
+      applyPresetBg('night', false);
+      const iframe = document.getElementById('youtube-iframe');
+      iframe.src = 'https://www.youtube-nocookie.com/embed/jfKfPfyJRdk?autoplay=0&rel=0';
+      document.getElementById('youtube-now-playing').textContent = 'Lofi Girl 🎧';
+      document.getElementById('youtube-external-link').href = 'https://www.youtube.com/watch?v=jfKfPfyJRdk';
+      document.getElementById('youtube-fallback').classList.add('hidden');
+      document.getElementById('youtube-search-input').value = '';
+      document.getElementById('chat-input').value = '';
+      renderYoutubeSuggestions(YOUTUBE_TRACKS);
+      renderChatList([]);
+    }
+
+    window.addEventListener('beforeunload', saveLocalRoomSettings);
+
     function detachRoomListeners() {
       if (activePresenceRef) {
         activePresenceRef.onDisconnect().cancel().catch(() => {});
@@ -3147,8 +3335,10 @@
       activePresenceIds = new Set([myUserId]);
     }
 
-    function connectToRoom(roomId) {
+    function connectToRoom(roomId, storedAvatar) {
       detachRoomListeners();
+      resetRoomDisplay();
+      restoreLocalRoomSettings(roomId);
       const layer = document.getElementById('stickers-layer');
       if (layer) layer.innerHTML = '';
 
@@ -3158,9 +3348,7 @@
       }
 
       // Asegurar que nuestro avatar local exista en la sala
-      let myAvatar = participants.find((p) => p.id === myUserId);
-      if (!myAvatar) {
-        myAvatar = {
+      let myAvatar = storedAvatar ? { ...storedAvatar, id: myUserId, isLocal: true } : {
           id: myUserId,
           name: myNickname || 'Amiga',
           isLocal: true,
@@ -3174,9 +3362,11 @@
           mood: 'Leyendo',
           moodEmoji: '📖'
         };
-        participants = [myAvatar];
-      }
-      myAvatar.name = myNickname || myAvatar.name || 'Amiga';
+      participants = [myAvatar];
+      draggingAvatarId = null;
+      activeAvatarId = myUserId;
+      renderAllRoomAvatars();
+      renderWardrobeUI();
 
       // 1. Registrar presencia real y escuchar solo usuarios conectados
       const myPresenceRef = roomRef(`presence/${myUserId}`);
@@ -3206,8 +3396,11 @@
         updateConnectionBadge(connected);
         if (!connected) return;
 
-        const localAvatar = participants.find((p) => p.id === myUserId);
-        if (localAvatar) syncAvatarToFirebase(localAvatar);
+        if (!storedAvatar && currentRoomId === roomId) {
+          const localAvatar = participants.find((p) => p.id === myUserId);
+          if (localAvatar) syncAvatarToFirebase(localAvatar);
+          storedAvatar = myAvatar;
+        }
 
         myPresenceRef.onDisconnect().remove()
           .then(() => myPresenceRef.set({
@@ -3296,6 +3489,10 @@
         const val = snapshot.val();
         if (val && val.preset) {
           applyPresetBg(val.preset, false);
+        } else if (val && typeof val.image === 'string') {
+          setCustomBackgroundImage(val.image, val.dimmer);
+        } else {
+          applyPresetBg('night', false);
         }
       };
       themeRef.on('value', onThemeValue);

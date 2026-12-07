@@ -30,11 +30,15 @@ La autenticación anónima identifica una sesión de Firebase, pero no verifica 
 
 ## Salas privadas por invitación
 
-Cada persona pulsa **Mi ID** y envía el identificador a quien creó la sala. La propietaria crea la sala, abre **Gestionar**, escribe `invitar` y pega ese ID. La sala aparecerá en el selector de la persona invitada. Desde el mismo menú puede usar `expulsar` para retirar el acceso o `eliminar` para borrar la sala y su contenido. El enlace de sala solo sirve para localizar una sala a la que ya se ha invitado a la persona.
+En **Mis salas**, cada persona puede copiar su ID y enviarlo a quien creó la sala. La creadora escribe un nombre y pulsa **Crear**; después pega el ID de la otra persona y pulsa **Invitar**. La sala aparecerá en el selector de la persona invitada. La creadora también puede consultar los ID autorizados, retirarles el acceso o eliminar la sala desde ese panel.
 
 La identidad es anónima y depende de los datos del navegador: si se borran, se cambia de navegador o dispositivo, habrá que volver a invitar al nuevo ID. La autenticación anónima no permite recuperar la cuenta. Las reglas locales deben publicarse en Firebase Realtime Database junto con la actualización de la web para que esta protección funcione en producción. Las salas antiguas no tienen propietario ni miembros y no serán accesibles con estas reglas; es necesario crear salas nuevas.
 
 La videollamada utiliza Jitsi, un servicio independiente de Firebase: sus permisos no están protegidos por estas reglas. No compartas la dirección de la videollamada con personas ajenas.
+
+## Contenido independiente de cada sala
+
+Cada sala conserva en Firebase su decoración, fondo (incluidas las imágenes personalizadas), vídeo y muñecos. Cada persona puede personalizar su muñeco de forma distinta en cada sala. Los mensajes también pertenecen a la sala y se limpian según se explica más abajo. Los efectos visuales, la selección de sonido y el temporizador se guardan por sala en el navegador de cada persona; no se sincronizan con otras personas ni entre dispositivos. Al cambiar de sala, el temporizador y el sonido quedan pausados.
 
 
 ## Limpieza del chat
